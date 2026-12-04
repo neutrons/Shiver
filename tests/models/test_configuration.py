@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 
 import pytest
-from qtpy.QtWidgets import QApplication
 
 from shiver.configuration import Configuration, get_data, get_data_logs
 from shiver.models.configuration import ConfigurationModel
@@ -338,11 +337,9 @@ def test_get_data_invalid(monkeypatch, user_conf_file):
     ],
     indirect=True,
 )
-def test_conf_init_invalid(capsys, user_conf_file, monkeypatch):
+def test_conf_init_invalid(qapp, capsys, user_conf_file, monkeypatch):  # pylint: disable=unused-argument
     """Test starting the app with invalid configuration"""
 
-    # initialization
-    _ = QApplication([])
     # mock conf info
     monkeypatch.setattr("shiver.configuration.CONFIG_PATH_FILE", user_conf_file)
 

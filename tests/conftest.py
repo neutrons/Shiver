@@ -1,8 +1,15 @@
 """pytest config"""
 
 import os
+import sys
 import warnings
 from configparser import ConfigParser
+
+# Qt 6 prefers Wayland whenever a Wayland session is available, which bypasses the Xvfb
+# display started by pytest-xvfb and breaks popup menus in tests. Force X11 (xcb) on Linux
+# unless the platform has been chosen explicitly.
+if sys.platform.startswith("linux"):
+    os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 
 import pytest
 from mantid.simpleapi import mtd
@@ -31,7 +38,7 @@ def clear_ads():
         mtd.clear()
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def user_conf_file(tmp_path_factory, request):
     """Fixture to create a custom configuration file in tmp_path"""
     # custom configuration file
@@ -44,7 +51,7 @@ def user_conf_file(tmp_path_factory, request):
     return user_path
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def user_conf_file_with_version(tmp_path_factory, request):
     """Fixture to create a custom configuration file in tmp_path"""
     # custom configuration file

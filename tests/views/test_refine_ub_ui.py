@@ -9,9 +9,26 @@ from mantid.simpleapi import (  # pylint: disable=no-name-in-module
     SetUB,
 )
 from qtpy import QtCore
+from qtpy.QtWidgets import QStyle
 
 from shiver.models.generate import gather_mde_config_dict
 from shiver.presenters.refine_ub import RefineUB
+
+REFINE_COLUMN = 0
+RECENTER_COLUMN = 1
+
+
+def check_box_pos(view, row, column):
+    """Position, in viewport coordinates, of the check box indicator in a table cell.
+
+    The indicator is drawn at the left of the cell and vertically centered, so compute it
+    from the view and style rather than hard-coding pixels, which depend on fonts/platform.
+    """
+    rect = view.visualRect(view.model().index(row, column))
+    style = view.style()
+    margin = style.pixelMetric(QStyle.PixelMetric.PM_FocusFrameHMargin, None, view) + 1
+    indicator_width = style.pixelMetric(QStyle.PixelMetric.PM_IndicatorWidth, None, view)
+    return QtCore.QPoint(rect.left() + margin + indicator_width // 2, rect.center().y())
 
 
 def test_refine_ub_ui(qtbot):
@@ -100,7 +117,7 @@ def test_refine_ub_ui(qtbot):
     qtbot.mouseClick(
         refine_ub.view.peaks_table.view.viewport(),
         QtCore.Qt.LeftButton,
-        pos=QtCore.QPoint(60, refine_ub.view.peaks_table.view.rowViewportPosition(3) + 20),
+        pos=check_box_pos(refine_ub.view.peaks_table.view, 3, RECENTER_COLUMN),
     )
     qtbot.wait(100)
 
@@ -134,17 +151,17 @@ def test_refine_ub_ui(qtbot):
     qtbot.mouseClick(
         refine_ub.view.peaks_table.view.viewport(),
         QtCore.Qt.LeftButton,
-        pos=QtCore.QPoint(15, refine_ub.view.peaks_table.view.rowViewportPosition(3) + 20),
+        pos=check_box_pos(refine_ub.view.peaks_table.view, 3, REFINE_COLUMN),
     )
     qtbot.mouseClick(
         refine_ub.view.peaks_table.view.viewport(),
         QtCore.Qt.LeftButton,
-        pos=QtCore.QPoint(15, refine_ub.view.peaks_table.view.rowViewportPosition(4) + 20),
+        pos=check_box_pos(refine_ub.view.peaks_table.view, 4, REFINE_COLUMN),
     )
     qtbot.mouseClick(
         refine_ub.view.peaks_table.view.viewport(),
         QtCore.Qt.LeftButton,
-        pos=QtCore.QPoint(15, refine_ub.view.peaks_table.view.rowViewportPosition(5) + 20),
+        pos=check_box_pos(refine_ub.view.peaks_table.view, 5, REFINE_COLUMN),
     )
     qtbot.wait(100)
 
