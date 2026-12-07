@@ -90,6 +90,7 @@ class HistogramModel:  # pylint: disable=too-many-public-methods
                 load.setProperty(key, value)
             load.executeAsync()
         except ValueError as err:
+            alg_obs.done = True
             logger.error(str(err))
             if self.error_callback:
                 self.error_callback(str(err))
@@ -398,6 +399,10 @@ class HistogramModel:  # pylint: disable=too-many-public-methods
 
             self.algorithms_observers.remove(obs)
 
+    def loading_in_progress(self):
+        """Return whether any file loading algorithm is still running"""
+        return any(isinstance(obs, FileLoadingObserver) and not obs.done for obs in self.algorithms_observers)
+
     def connect_error_message(self, callback):
         """Set the callback function for error messages"""
         self.error_callback = callback
@@ -697,13 +702,16 @@ class FileLoadingObserver(AlgorithmObserver):
         self.filename = filename
         self.ws_type = ws_type
         self.ws_name = ws_name
+        self.done = False
 
     def finishHandle(self):  # pylint: disable=invalid-name
         """Call parent upon algorithm finishing"""
+        self.done = True
         self.parent.finish_loading(self, self.filename, self.ws_type, self.ws_name)
 
     def errorHandle(self, msg):  # pylint: disable=invalid-name
         """Call parent upon algorithm error"""
+        self.done = True
         self.parent.finish_loading(self, self.filename, self.ws_type, self.ws_name, True, msg)
 
 

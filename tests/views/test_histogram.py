@@ -588,5 +588,38 @@ def test_load_dataset_presenter(shiver_app):
     assert histogram_view.get_selected_normalization() == "TiZr"
 
 
+def test_replace_selected_data_workspace(qtbot, shiver_app):
+    """Replacing a workspace selected as data (e.g. reloading with the same name) must
+    clear its data state and invalidate the histogram view, not leave it 'valid' with no data"""
+    shiver = shiver_app
+    filename = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "../data/mde/merged_mde_MnO_25meV_5K_unpol_178921-178926.nxs"
+    )
+    LoadMD(Filename=filename, OutputWorkspace="data")
+
+    histogram = shiver.main_window.histogram
+    mde_list = histogram.input_workspaces.mde_workspaces
+    histogram.set_data("data", "UNP")
+    assert histogram.gather_workspace_data() == ["data"]
+    assert mde_list not in histogram.field_errors
+
+    # reload with the same name -> ADS replace
+    LoadMD(Filename=filename, OutputWorkspace="data")
+    qtbot.wait(100)
+
+    assert mde_list.count() == 1
+    assert histogram.gather_workspace_data() == []
+    assert mde_list in histogram.field_errors
+
+    # deleting a selected data workspace also invalidates
+    histogram.set_data("data", "UNP")
+    assert mde_list not in histogram.field_errors
+    mtd.remove("data")
+    qtbot.wait(100)
+    assert mde_list.count() == 0
+    assert histogram.gather_workspace_data() == []
+    assert mde_list in histogram.field_errors
+
 if __name__ == "__main__":
     pytest.main([__file__])
+
