@@ -620,6 +620,6 @@ def test_replace_selected_data_workspace(qtbot, shiver_app):
     assert histogram.gather_workspace_data() == []
     assert mde_list in histogram.field_errors
 
+
 if __name__ == "__main__":
     pytest.main([__file__])
-
