@@ -250,6 +250,15 @@ class MDEList(ADSList):  # pylint: disable=too-many-public-methods
             self.addItem(item)
             # deselect the previous worskpaces state of this workspace with name
             self.unset_selected_states_with_name(name)
+            # at least one data workspace should be selected
+            self.validate_data_workspace_state()
+
+    def del_ws(self, name):
+        """Removes a workspace from the list and clears any data/background state it held"""
+        super().del_ws(name)
+        self.unset_selected_states_with_name(name)
+        # at least one data workspace should be selected
+        self.validate_data_workspace_state()
 
     def mousePressEvent(self, event):  # pylint: disable=invalid-name
         """mouse click event handler"""

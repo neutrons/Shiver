@@ -1,6 +1,6 @@
 """PyQt widget for the histogram tab"""
 
-from qtpy.QtCore import Signal
+from qtpy.QtCore import Qt, Signal
 from qtpy.QtWidgets import QErrorMessage, QHBoxLayout, QMessageBox, QWidget
 
 from shiver.configuration import get_data
@@ -16,6 +16,7 @@ class Histogram(QWidget):  # pylint: disable=too-many-public-methods
 
     error_message_signal = Signal(str)
     makeslice_finish_signal = Signal(str, int)
+    ads_changed_signal = Signal(object, object, object, object, object)
     msg_queue = []
 
     def __init__(self, parent=None):
@@ -26,6 +27,7 @@ class Histogram(QWidget):  # pylint: disable=too-many-public-methods
         self.field_errors = []
         self.plot_display_name_callback = None
         self.refine_ub_tab_callback = None
+        self.ads_changed_callback = None
 
         self.buttons = LoadingButtons(self)
         self.input_workspaces = InputWorkspaces(self)
@@ -41,6 +43,7 @@ class Histogram(QWidget):  # pylint: disable=too-many-public-methods
 
         self.error_message_signal.connect(self._show_error_message)
         self.makeslice_finish_signal.connect(self._make_slice_finish)
+        self.ads_changed_signal.connect(self._ads_changed)
 
         self.buttons.connect_error_msg(self.show_error_message)
 
@@ -126,6 +129,22 @@ class Histogram(QWidget):  # pylint: disable=too-many-public-methods
         if user_input == QMessageBox.Ok:
             return True
         return False
+
+    def connect_ads_changed(self, callback):
+        """callback to handle ADS changes, always called on the GUI thread"""
+        self.ads_changed_callback = callback
+
+    def ads_changed(self, action, name, ws_type, frame=None, ndims=0):
+        """Handle an ADS change.
+
+        The ADS observer is called from whichever thread modified the ADS, which may be an
+        algorithm thread, so emit a signal to have the GUI thread handle the change.
+        """
+        self.ads_changed_signal.emit(action, name, ws_type, frame, ndims)
+
+    def _ads_changed(self, action, name, ws_type, frame, ndims):
+        if self.ads_changed_callback:
+            self.ads_changed_callback(action, name, ws_type, frame, ndims)
 
     def add_ws(self, name, ws_type, frame=None, ndims=0):
         """Adds a workspace to the list if it is of the correct type"""
@@ -219,6 +238,13 @@ class Histogram(QWidget):  # pylint: disable=too-many-public-methods
     def set_background(self, background):
         """Set the background workspace."""
         self.input_workspaces.mde_workspaces.set_background(background)
+
+    def has_workspace(self, name):
+        """Return whether the workspace is in the data or normalization lists."""
+        return bool(
+            self.input_workspaces.mde_workspaces.findItems(name, Qt.MatchExactly)
+            or self.input_workspaces.norm_workspaces.findItems(name, Qt.MatchExactly)
+        )
 
     def select_normalization(self, normalization):
         """Select the normalization workspace."""

@@ -2,8 +2,9 @@
 
 # pylint: disable=invalid-name
 import os
+import time
 
-from qtpy.QtWidgets import QMessageBox, QWidget
+from qtpy.QtWidgets import QApplication, QMessageBox, QWidget
 
 from shiver.models.corrections import CorrectionsModel, get_ions_list
 from shiver.models.generate import GenerateModel, gather_mde_config_dict, save_mde_config_dict
@@ -55,7 +56,8 @@ class HistogramPresenter:  # pylint: disable=too-many-public-methods
         self.model.connect_warning_message(self.warning_message)
         self.model.connect_makeslice_finish(self.makeslice_finish)
 
-        self.model.ws_change_call_back(self.ws_changed)
+        self.view.connect_ads_changed(self.ws_changed)
+        self.model.ws_change_call_back(self.view.ads_changed)
 
         # initialize tables with workspaces already loaded
         for name, ws_type, frame, ndims in self.model.get_all_valid_workspaces():
@@ -75,6 +77,10 @@ class HistogramPresenter:  # pylint: disable=too-many-public-methods
         """Call model to perform dataset loading with the given parameters."""
         data, background, norm = self.model.load_dataset(dataset)
 
+        # workspaces are loaded asynchronously and added to the view on the GUI thread,
+        # so wait for them before selecting them
+        self._wait_for_workspaces([data, background, norm])
+
         self.view.unset_all()
 
         # set the data in the view
@@ -87,10 +93,25 @@ class HistogramPresenter:  # pylint: disable=too-many-public-methods
             self.view.set_background(background)
         # select the normalization in the view
         if norm:
-            # NOTE: this is a bit of a hack to get around the fact that sometime the
-            #      normalization is not set in the view until the next event loop
-            while self.view.get_selected_normalization() != norm:
-                self.view.select_normalization(norm)
+            self.view.select_normalization(norm)
+
+    def _wait_for_workspaces(self, names, grace_period=1.0):
+        """Process Qt events until the workspaces are in the view.
+
+        Waits while files are still loading, then up to grace_period seconds for queued ADS
+        updates to reach the view, so a failed load or unsupported workspace can't hang.
+        """
+        names = [name for name in names if name]
+        deadline = None
+        while not all(self.view.has_workspace(name) for name in names):
+            if self.model.loading_in_progress():
+                deadline = None
+            elif deadline is None:
+                deadline = time.monotonic() + grace_period
+            elif time.monotonic() > deadline:
+                return
+            QApplication.processEvents()
+            time.sleep(0.01)
 
     @property
     def view(self):
